@@ -188,7 +188,7 @@
     <button class="category" data-zone="lecture"><span class="swatch" style="background:#ffb84d"></span><span><strong>研討與教室</strong><small>DL 教室、PBL、階梯與 EBM 教室</small></span></button>
     <button class="category" data-zone="office"><span class="swatch" style="background:#72d6c9"></span><span><strong>辦公與行政</strong><small>教學研究、醫學教育、行政空間</small></span></button>
     <button class="category" data-zone="meeting"><span class="swatch" style="background:#8f7bea"></span><span><strong>會議與交流</strong><small>Einstein 會議室、Osler 教室</small></span></button>
-    <button class="category" data-zone="service"><span class="swatch" style="background:#ff7868"></span><span><strong>公共服務</strong><small>電梯、樓梯、茶水間與中控室</small></span></button>
+    <button class="category" data-zone="service"><span class="swatch" style="background:#ff7868"></span><span><strong>公共服務</strong><small>入口、電梯、樓梯、茶水間與中控室</small></span></button>
     <div class="legend-foot"><span class="pulse-dot"></span><span>藍色編號為病床梯／電梯識別</span></div>
     <button class="mobile-plan" id="mobilePlanBtn">開啟原始 2D 平面圖</button>
   </aside>
@@ -197,6 +197,7 @@
     <div class="view-group" id="viewGroup">
       <button class="control-btn active" data-view="iso">立體</button>
       <button class="control-btn" data-view="plan">俯視</button>
+      <button class="control-btn" data-view="entry">入口</button>
       <button class="control-btn" data-view="north">教室區</button>
       <button class="control-btn" data-view="south">會議區</button>
     </div>
@@ -341,6 +342,31 @@
     }
     addCorridor(-1.9,-4.7,25.8,1.55); addCorridor(-.4,2.55,27.7,2.05); addCorridor(-.1,4.2,1.65,1.3);
 
+    function addEntrance() {
+      const group = new THREE.Group();
+      group.position.set(.47, 0, 1.86); world.add(group);
+      const data = { n:'入口', z:'service', color:C.service, desc:'位於醫學教育組辦公室與 DL07／PBL1 外側，是進入教學部核心空間的主要入口。' };
+      const portalMat = new THREE.MeshStandardMaterial({ color:0xff7868, roughness:.36, metalness:.08, emissive:0x4d0d08, emissiveIntensity:.12 });
+      const accentMat = new THREE.MeshStandardMaterial({ color:0xffc857, roughness:.4, emissive:0x5a3200, emissiveIntensity:.16 });
+      const postGeo = new THREE.BoxGeometry(.18, 2.15, .22);
+      [-.78,.78].forEach(x => {
+        const post = new THREE.Mesh(postGeo, portalMat); post.position.set(x,1.075,0); post.castShadow=true; post.userData={...data}; group.add(post); interactive.push(post);
+      });
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.74,.26,.28), accentMat);
+      beam.position.set(0,2.08,0); beam.castShadow=true; beam.userData={...data}; group.add(beam); interactive.push(beam);
+      const threshold = new THREE.Mesh(new THREE.BoxGeometry(1.7,.07,.42), new THREE.MeshStandardMaterial({color:0x0b7b78,roughness:.5,emissive:0x063d3c,emissiveIntensity:.14}));
+      threshold.position.set(0,.075,.02); threshold.receiveShadow=true; group.add(threshold);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(.64,.8,48), new THREE.MeshBasicMaterial({color:0xff7868,transparent:true,opacity:.48,side:THREE.DoubleSide}));
+      halo.rotation.x=-Math.PI/2; halo.position.set(0,.07,.63); group.add(halo);
+      const sign = new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture('入口 ENTRANCE','#ff7868'),transparent:true,depthTest:false}));
+      sign.scale.set(3.25,.9,1); sign.position.set(0,2.85,0); sign.renderOrder=12; group.add(sign); labels.push(sign);
+      const shape = new THREE.Shape();
+      shape.moveTo(-.36,-.34); shape.lineTo(-.12,-.34); shape.lineTo(-.12,.08); shape.lineTo(-.4,.08); shape.lineTo(0,.56); shape.lineTo(.4,.08); shape.lineTo(.12,.08); shape.lineTo(.12,-.34); shape.closePath();
+      const arrowGeo = new THREE.ShapeGeometry(shape);
+      [1.05,1.75].forEach(z => { const arrow=new THREE.Mesh(arrowGeo,new THREE.MeshBasicMaterial({color:0x0b7b78,transparent:true,opacity:.62,side:THREE.DoubleSide})); arrow.rotation.x=-Math.PI/2; arrow.position.set(0,.085,z); group.add(arrow); });
+    }
+    addEntrance();
+
     function addMarker(text,x,z) {
       const c = document.createElement('canvas'); c.width=256; c.height=256; const g=c.getContext('2d');
       g.beginPath(); g.arc(128,128,116,0,Math.PI*2); g.fillStyle='#087bb7'; g.fill(); g.lineWidth=14; g.strokeStyle='#fff'; g.stroke();
@@ -353,6 +379,7 @@
     const ctl = { target:new THREE.Vector3(-1,0,0), goal:new THREE.Vector3(-1,0,0), radius:34, gr:34, theta:.58, gt:.58, phi:.9, gp:.9 };
     const views = {
       iso:{t:[-1,0,0],r:34,th:.58,ph:.90}, plan:{t:[-1,0,0],r:42,th:.06,ph:.12},
+      entry:{t:[.47,.65,1.9],r:11.5,th:.04,ph:1.16},
       north:{t:[-2,0,-5.5],r:24,th:.12,ph:.82}, south:{t:[0,0,4.5],r:22,th:Math.PI+.12,ph:.84}
     };
     function applyCamera() {
