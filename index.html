@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b6f72">
+  <title>大林慈濟醫院教學部｜3D 空間導覽</title>
+  <style>
+    :root {
+      --ink: #17333a;
+      --muted: #5e7478;
+      --teal: #0b7b78;
+      --teal-dark: #075f62;
+      --mint: #72d6c9;
+      --coral: #ff7868;
+      --amber: #ffc857;
+      --blue: #4ea8de;
+      --violet: #8f7bea;
+      --paper: rgba(250, 253, 251, .88);
+      --line: rgba(23, 51, 58, .13);
+      --shadow: 0 18px 50px rgba(18, 62, 68, .18);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      color: var(--ink);
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 15% 15%, #f9f2d8 0, #deeee9 34%, #c9e0df 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+    #scene { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    .glass {
+      background: var(--paper);
+      border: 1px solid rgba(255,255,255,.78);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px) saturate(1.12);
+      -webkit-backdrop-filter: blur(18px) saturate(1.12);
+    }
+
+    .brand {
+      position: fixed;
+      z-index: 12;
+      top: max(16px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      width: min(420px, calc(100vw - 32px));
+      padding: 16px 18px 15px;
+      border-radius: 20px;
+    }
+    .eyebrow { display: flex; align-items: center; gap: 9px; font-size: 11px; letter-spacing: .2em; font-weight: 800; color: var(--teal); }
+    .eyebrow::before { content: ""; width: 26px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--coral), var(--amber)); }
+    h1 { margin: 8px 0 0; font-size: clamp(21px, 2.6vw, 32px); letter-spacing: -.035em; line-height: 1.15; }
+    .brand p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .floor-tag { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 9px; border-radius: 999px; background: #e1f4ef; color: var(--teal-dark); font-size: 11px; font-weight: 800; }
+    .floor-tag::before { content: "13F"; display: grid; place-items: center; width: 28px; height: 18px; border-radius: 7px; color: white; background: var(--teal); font-size: 9px; }
+
+    .legend {
+      position: fixed;
+      z-index: 12;
+      top: max(16px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      width: 274px;
+      max-height: calc(100vh - 116px);
+      overflow: auto;
+      padding: 15px;
+      border-radius: 20px;
+      scrollbar-width: thin;
+    }
+    .legend-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .legend-title { font-size: 12px; letter-spacing: .12em; font-weight: 900; }
+    .legend-close { display: none; }
+    .legend-tip { margin: 0 0 11px; color: var(--muted); font-size: 10.5px; line-height: 1.45; }
+    .category { display: flex; gap: 9px; align-items: center; width: 100%; margin: 5px 0; padding: 9px 10px; border: 0; border-radius: 13px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; transition: .18s ease; }
+    .category:hover, .category:focus-visible { background: rgba(11,123,120,.08); outline: none; transform: translateX(-2px); }
+    .swatch { width: 14px; height: 14px; flex: 0 0 14px; border-radius: 5px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.5); }
+    .category strong { display: block; font-size: 12px; }
+    .category small { display: block; margin-top: 2px; color: var(--muted); font-size: 9.5px; }
+    .legend-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 10px; }
+    .mobile-plan { display: none; width: 100%; margin-top: 10px; border: 1px solid rgba(11,123,120,.18); border-radius: 12px; padding: 10px; color: var(--teal-dark); background: rgba(11,123,120,.08); font-size: 11px; font-weight: 900; cursor: pointer; }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 0 rgba(255,120,104,.5); animation: pulse 2s infinite; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(255,120,104,0); } 100% { box-shadow: 0 0 0 0 rgba(255,120,104,0); } }
+
+    .controls {
+      position: fixed;
+      z-index: 13;
+      left: 50%;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      max-width: calc(100vw - 32px);
+      padding: 8px;
+      border-radius: 18px;
+    }
+    .view-group { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(23,51,58,.055); }
+    .control-btn { border: 0; border-radius: 10px; padding: 8px 12px; color: var(--ink); background: transparent; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: .18s ease; }
+    .control-btn:hover { background: rgba(11,123,120,.09); }
+    .control-btn.active { color: white; background: linear-gradient(135deg, var(--teal), #31a895); box-shadow: 0 6px 15px rgba(11,123,120,.25); }
+    .control-btn.secondary { border: 1px solid var(--line); }
+    .control-btn.secondary[aria-pressed="true"] { color: var(--teal-dark); border-color: rgba(11,123,120,.4); background: rgba(11,123,120,.08); }
+    .divider { width: 1px; height: 28px; background: var(--line); }
+
+    .mobile-menu { display: none; position: fixed; z-index: 14; right: 14px; bottom: 84px; width: 46px; height: 46px; border: 0; border-radius: 15px; color: white; background: var(--teal); box-shadow: 0 12px 24px rgba(11,123,120,.28); font-weight: 900; cursor: pointer; }
+
+    .room-card {
+      position: fixed;
+      z-index: 15;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: 96px;
+      width: min(320px, calc(100vw - 32px));
+      padding: 15px 16px;
+      border-radius: 18px;
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: .22s ease;
+    }
+    .room-card.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .room-card .bar { position: absolute; inset: 0 auto 0 0; width: 6px; border-radius: 18px 0 0 18px; background: var(--room-color, var(--teal)); }
+    .room-card h2 { margin: 0; padding-right: 28px; font-size: 19px; }
+    .room-card .type { margin-top: 4px; color: var(--room-color, var(--teal)); font-size: 11px; font-weight: 900; letter-spacing: .08em; }
+    .room-card p { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .card-close { position: absolute; top: 10px; right: 11px; width: 28px; height: 28px; border: 0; border-radius: 9px; color: var(--muted); background: rgba(23,51,58,.06); cursor: pointer; }
+
+    .hint { position: fixed; right: 18px; bottom: 22px; z-index: 10; color: var(--muted); font-size: 10.5px; text-align: right; line-height: 1.6; pointer-events: none; }
+
+    .modal { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(7,40,43,.62); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: .2s ease; }
+    .modal.open { opacity: 1; pointer-events: auto; }
+    .modal-panel { width: min(1120px, 95vw); max-height: 92vh; overflow: auto; padding: 14px; border-radius: 22px; background: #f8fbfa; box-shadow: 0 28px 80px rgba(0,0,0,.28); }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 12px; }
+    .modal-head strong { font-size: 16px; }
+    .modal-close { width: 36px; height: 36px; border: 0; border-radius: 11px; background: #e8f0ee; color: var(--ink); cursor: pointer; font-size: 20px; }
+    .plan-img { display: block; width: 100%; height: auto; border-radius: 13px; border: 1px solid var(--line); }
+
+    .loading { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; background: #dcebe7; transition: opacity .55s ease; }
+    .loading.hide { opacity: 0; pointer-events: none; }
+    .loading-inner { text-align: center; color: var(--teal-dark); font-size: 12px; font-weight: 900; letter-spacing: .16em; }
+    .loader { width: 46px; height: 46px; margin: 0 auto 15px; border: 4px solid rgba(11,123,120,.16); border-top-color: var(--coral); border-right-color: var(--amber); border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 760px) {
+      .brand { top: 10px; left: 10px; width: calc(100vw - 20px); padding: 12px 14px; border-radius: 16px; }
+      .brand p { display: none; }
+      .eyebrow { font-size: 9px; }
+      h1 { margin-top: 5px; font-size: 20px; }
+      .floor-tag { margin-top: 7px; padding: 4px 8px; font-size: 10px; }
+      .legend { top: auto; right: 10px; bottom: 76px; width: min(310px, calc(100vw - 20px)); max-height: 67vh; transform: translateY(20px) scale(.98); opacity: 0; pointer-events: none; transition: .22s ease; }
+      .legend.open { transform: none; opacity: 1; pointer-events: auto; }
+      .legend-close { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; color: var(--ink); background: rgba(23,51,58,.06); cursor: pointer; }
+      .mobile-plan { display: block; }
+      .mobile-menu { display: block; }
+      .controls { bottom: max(8px, env(safe-area-inset-bottom)); width: calc(100vw - 16px); gap: 4px; padding: 6px; justify-content: center; border-radius: 15px; overflow-x: auto; }
+      .control-btn { padding: 8px 9px; font-size: 10.5px; }
+      .control-btn.secondary { display: none; }
+      .divider { display: none; }
+      .room-card { left: 10px; bottom: 78px; width: calc(100vw - 74px); padding: 12px 14px; }
+      .room-card h2 { font-size: 16px; }
+      .hint { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="scene" aria-label="大林慈濟醫院教學部 3D 空間模型"></main>
+
+  <header class="brand glass">
+    <div class="eyebrow">DALIN TZU CHI HOSPITAL</div>
+    <h1>教學部 3D 空間導覽</h1>
+    <p>用不同角度探索臨床教學中心。拖曳旋轉、滾輪縮放，或直接點選空間查看介紹。</p>
+    <div class="floor-tag">感恩樓・臨床能力教學中心</div>
+  </header>
+
+  <aside class="legend glass" id="legend" aria-label="空間分類">
+    <div class="legend-head">
+      <div class="legend-title">空間分類 · ZONES</div>
+      <button class="legend-close" id="legendClose" aria-label="關閉空間分類">×</button>
+    </div>
+    <p class="legend-tip">點選分類可聚焦該區；點選 3D 模型中的房間可閱讀詳細用途。</p>
+    <button class="category" data-zone="simulation"><span class="swatch" style="background:#4ea8de"></span><span><strong>臨床模擬教學</strong><small>手術技能、OR／ICU／ER 模擬教室</small></span></button>
+    <button class="category" data-zone="lecture"><span class="swatch" style="background:#ffb84d"></span><span><strong>研討與教室</strong><small>DL 教室、PBL、階梯與 EBM 教室</small></span></button>
+    <button class="category" data-zone="office"><span class="swatch" style="background:#72d6c9"></span><span><strong>辦公與行政</strong><small>教學研究、醫學教育、行政空間</small></span></button>
+    <button class="category" data-zone="meeting"><span class="swatch" style="background:#8f7bea"></span><span><strong>會議與交流</strong><small>Einstein 會議室、Osler 教室</small></span></button>
+    <button class="category" data-zone="service"><span class="swatch" style="background:#ff7868"></span><span><strong>公共服務</strong><small>電梯、樓梯、茶水間與中控室</small></span></button>
+    <div class="legend-foot"><span class="pulse-dot"></span><span>藍色編號為病床梯／電梯識別</span></div>
+    <button class="mobile-plan" id="mobilePlanBtn">開啟原始 2D 平面圖</button>
+  </aside>
+
+  <section class="controls glass" aria-label="3D 視角控制">
+    <div class="view-group" id="viewGroup">
+      <button class="control-btn active" data-view="iso">立體</button>
+      <button class="control-btn" data-view="plan">俯視</button>
+      <button class="control-btn" data-view="north">教室區</button>
+      <button class="control-btn" data-view="south">會議區</button>
+    </div>
+    <div class="divider"></div>
+    <button class="control-btn secondary" id="spinBtn" aria-pressed="false">環繞</button>
+    <button class="control-btn secondary" id="labelBtn" aria-pressed="true">標籤</button>
+    <button class="control-btn secondary" id="planBtn">2D 圖面</button>
+  </section>
+
+  <button class="mobile-menu" id="mobileMenu" aria-label="開啟空間分類">導覽</button>
+
+  <article class="room-card glass" id="roomCard" aria-live="polite">
+    <div class="bar"></div>
+    <button class="card-close" id="cardClose" aria-label="關閉空間介紹">×</button>
+    <h2 id="roomName">空間名稱</h2>
+    <div class="type" id="roomType">SPACE TYPE</div>
+    <p id="roomDesc">空間說明</p>
+  </article>
+
+  <div class="hint">拖曳旋轉 · 滾輪縮放<br>右鍵／雙指平移 · 點選房間看介紹</div>
+
+  <div class="modal" id="planModal" role="dialog" aria-modal="true" aria-labelledby="planTitle">
+    <div class="modal-panel">
+      <div class="modal-head"><strong id="planTitle">教學部／臨床能力教學中心配置圖</strong><button class="modal-close" id="modalClose" aria-label="關閉 2D 圖面">×</button></div>
+      <img class="plan-img" src="教學部平面圖.jpg" alt="大林慈濟醫院教學部臨床能力教學中心感恩樓 13 樓平面配置圖">
+    </div>
+  </div>
+
+  <div class="loading" id="loading"><div class="loading-inner"><div class="loader"></div>正在展開教學空間</div></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const host = document.getElementById('scene');
+    if (!window.THREE) {
+      document.getElementById('loading').innerHTML = '<div class="loading-inner">3D 元件載入失敗<br><small>請確認網路連線後重新整理</small></div>';
+      return;
+    }
+
+    const C = { simulation: 0x4ea8de, lecture: 0xffb84d, office: 0x72d6c9, meeting: 0x8f7bea, service: 0xff7868 };
+    const zoneNames = { simulation:'臨床模擬教學', lecture:'研討與教室', office:'辦公與行政', meeting:'會議與交流', service:'公共服務' };
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd9ebe7);
+    scene.fog = new THREE.Fog(0xd9ebe7, 37, 76);
+
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .1, 160);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    host.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xf7fff8, 0x769192, 2.3));
+    const sun = new THREE.DirectionalLight(0xfff4dc, 2.4);
+    sun.position.set(-16, 27, 13); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+    sun.shadow.camera.top = 25; sun.shadow.camera.bottom = -25; scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xaee7ff, .65); fill.position.set(20, 9, -12); scene.add(fill);
+
+    const world = new THREE.Group(); world.rotation.y = -.035; scene.add(world);
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0xf6f3e9, roughness: .86, metalness: .02 });
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(31.6, .34, 19.4), floorMat);
+    floor.position.y = -.22; floor.receiveShadow = true; world.add(floor);
+    const floorEdge = new THREE.LineSegments(new THREE.EdgesGeometry(floor.geometry), new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:.75}));
+    floorEdge.position.copy(floor.position); world.add(floorEdge);
+
+    const grid = new THREE.GridHelper(34, 34, 0xbad2ce, 0xd4e2df); grid.position.y = -.035; grid.material.opacity = .34; grid.material.transparent = true; world.add(grid);
+
+    const rooms = [
+      {n:'專任教學主治醫師辦公室', z:'office', x:-13.2, d:-7.15, w:2.5, h:2.8, desc:'教學主治醫師的日常辦公與教學準備空間。'},
+      {n:'教學研究組辦公室', z:'office', x:-10.45, d:-7.15, w:2.8, h:2.8, desc:'負責教學研究規劃、專案執行與行政協作。'},
+      {n:'中控室', z:'service', x:-8.25, d:-7.15, w:1.3, h:2.8, desc:'教學空間的設備與系統控制樞紐。'},
+      {n:'手術技能教室', z:'simulation', x:-5.8, d:-7.15, w:3.7, h:2.8, desc:'提供手術操作、臨床技能與情境訓練。'},
+      {n:'OR 模擬教室 DL06', z:'simulation', x:-2.75, d:-7.15, w:2.25, h:2.8, desc:'模擬開刀房工作流程與團隊合作情境。'},
+      {n:'ICU 模擬教室 DL05', z:'simulation', x:-.35, d:-7.15, w:2.25, h:2.8, desc:'加護病房照護、危急應變與跨職類訓練空間。'},
+      {n:'ER 模擬教室 DL04', z:'simulation', x:2.05, d:-7.15, w:2.25, h:2.8, desc:'急診處置與緊急醫療團隊模擬教學。'},
+      {n:'DL03', z:'lecture', x:4.1, d:-7.15, w:1.55, h:2.8, desc:'小班教學、討論與課程活動空間。'},
+      {n:'DL02', z:'lecture', x:5.85, d:-7.15, w:1.55, h:2.8, desc:'小班教學、討論與課程活動空間。'},
+      {n:'DL01', z:'lecture', x:7.6, d:-7.15, w:1.55, h:2.8, desc:'小班教學、討論與課程活動空間。'},
+
+      {n:'PBL3', z:'lecture', x:-13.45, d:-.7, w:2.2, h:4.9, desc:'以問題導向學習為核心的小組討論教室。'},
+      {n:'技術主任辦公室', z:'office', x:-7.7, d:-.7, w:1.55, h:3.5, desc:'臨床技能與教學運作管理辦公空間。'},
+      {n:'庫房', z:'service', x:-5.95, d:-.7, w:1.5, h:3.5, desc:'教學器材、耗材與設備收納空間。'},
+      {n:'行政主任辦公室', z:'office', x:-4.2, d:-.7, w:1.55, h:3.5, desc:'教學行政管理與業務協調辦公空間。'},
+      {n:'醫學教育組辦公室', z:'office', x:-2.05, d:-.7, w:2.45, h:3.5, desc:'醫學教育課程規劃、教師培育與學習支持。'},
+      {n:'DL07／PBL1', z:'lecture', x:2.65, d:-.7, w:1.75, h:3.5, desc:'可支援一般教學與 PBL 小組討論的彈性空間。'},
+      {n:'DL08／PBL2', z:'lecture', x:4.55, d:-.7, w:1.75, h:3.5, desc:'可支援一般教學與 PBL 小組討論的彈性空間。'},
+      {n:'DL09', z:'lecture', x:6.25, d:-.7, w:1.45, h:3.5, desc:'小班教學與分組討論教室。'},
+      {n:'DL10', z:'lecture', x:7.85, d:-.7, w:1.45, h:3.5, desc:'小班教學與分組討論教室。'},
+      {n:'DL11', z:'lecture', x:9.45, d:-.7, w:1.45, h:3.5, desc:'小班教學與分組討論教室。'},
+      {n:'DL12', z:'lecture', x:11.05, d:-.7, w:1.45, h:3.5, desc:'小班教學與分組討論教室。'},
+
+      {n:'EBM 教室', z:'lecture', x:-11.9, d:6.25, w:2.4, h:3.05, desc:'實證醫學教學、文獻查證與討論空間。'},
+      {n:'階梯教室', z:'lecture', x:-8.15, d:6.25, w:4.8, h:3.05, desc:'適合講授型課程、演講與較大型教學活動。'},
+      {n:'病床梯 6・7・8', z:'service', x:-4.55, d:6.25, w:1.65, h:3.05, desc:'病床與人員垂直移動的重要動線節點。'},
+      {n:'電梯 2・3・5', z:'service', x:2.65, d:6.25, w:1.65, h:3.05, desc:'連結感恩樓各樓層的主要電梯動線。'},
+      {n:'Einstein 會議室', z:'meeting', x:5.45, d:6.25, w:3.65, h:3.05, desc:'跨團隊會議、研討與教學交流空間。'},
+      {n:'Osler 教室', z:'meeting', x:8.45, d:6.25, w:1.85, h:3.05, desc:'臨床教學與專業討論教室。'},
+      {n:'茶水間', z:'service', x:10.35, d:6.25, w:1.55, h:3.05, desc:'提供師生休息、飲水與簡單交流的服務空間。'}
+    ];
+
+    const interactive = [], labels = [];
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+    }
+    function labelTexture(text, color) {
+      const c = document.createElement('canvas'); c.width = 640; c.height = 176;
+      const x = c.getContext('2d'); roundRect(x, 10, 10, 620, 156, 28); x.fillStyle = 'rgba(255,255,255,.96)'; x.fill();
+      x.strokeStyle = color; x.lineWidth = 8; x.stroke();
+      x.fillStyle = color; roundRect(x, 28, 32, 18, 112, 8); x.fill();
+      const size = text.length > 15 ? 34 : text.length > 9 ? 41 : 48;
+      x.font = `900 ${size}px "Microsoft JhengHei", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#17333a';
+      const lines = text.length > 14 ? [text.slice(0, Math.ceil(text.length/2)), text.slice(Math.ceil(text.length/2))] : [text];
+      if (lines.length === 1) x.fillText(lines[0], 334, 89); else { x.fillText(lines[0],334,67); x.fillText(lines[1],334,114); }
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+    }
+    function hexColor(num) { return '#' + num.toString(16).padStart(6,'0'); }
+    function addRoom(room, i) {
+      const color = C[room.z];
+      const height = room.z === 'simulation' ? 1.25 : room.z === 'service' ? .9 : 1.05;
+      const group = new THREE.Group(); group.position.set(room.x, 0, room.d); world.add(group);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness:.48, metalness:.02, transparent:true, opacity:.86 });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(room.w, height, room.h), mat);
+      box.position.y = height/2; box.castShadow = true; box.receiveShadow = true; box.userData = {...room, color}; group.add(box); interactive.push(box);
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.65 })); edge.position.copy(box.position); group.add(edge);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.45,room.w*.42), .055, .18), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.72}));
+      cap.position.set(-room.w*.2, height+.032, -room.h*.18); group.add(cap);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(room.n, hexColor(color)), transparent:true, depthTest:false }));
+      const scale = Math.min(3.4, Math.max(1.65, room.w*1.05)); spr.scale.set(scale, scale*.275, 1); spr.position.set(0, height+.55, 0); spr.renderOrder = 10; group.add(spr); labels.push(spr);
+      room.object = box; room.group = group;
+    }
+    rooms.forEach(addRoom);
+
+    function addCorridor(x,z,w,d) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,.055,d), new THREE.MeshStandardMaterial({color:0xffffff, roughness:.82}));
+      m.position.set(x,.03,z); m.receiveShadow = true; world.add(m);
+    }
+    addCorridor(-1.9,-4.7,25.8,1.55); addCorridor(-.4,2.55,27.7,2.05); addCorridor(-.1,4.2,1.65,1.3);
+
+    function addMarker(text,x,z) {
+      const c = document.createElement('canvas'); c.width=256; c.height=256; const g=c.getContext('2d');
+      g.beginPath(); g.arc(128,128,116,0,Math.PI*2); g.fillStyle='#087bb7'; g.fill(); g.lineWidth=14; g.strokeStyle='#fff'; g.stroke();
+      g.fillStyle='#fff'; g.font='900 110px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,128,138);
+      const t=new THREE.CanvasTexture(c); const m=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.08,40),[new THREE.MeshBasicMaterial({color:0x087bb7}),new THREE.MeshBasicMaterial({map:t}),new THREE.MeshBasicMaterial({color:0x087bb7})]);
+      m.position.set(x,.11,z); world.add(m);
+    }
+    addMarker('1',-9.4,-.1); addMarker('6',-4.95,5.45); addMarker('7',-4.45,6.25); addMarker('8',-4.0,7.05); addMarker('2',2.25,5.45); addMarker('3',2.75,6.25); addMarker('5',3.15,7.05);
+
+    const ctl = { target:new THREE.Vector3(-1,0,0), goal:new THREE.Vector3(-1,0,0), radius:34, gr:34, theta:.58, gt:.58, phi:.9, gp:.9 };
+    const views = {
+      iso:{t:[-1,0,0],r:34,th:.58,ph:.90}, plan:{t:[-1,0,0],r:42,th:.06,ph:.12},
+      north:{t:[-2,0,-5.5],r:24,th:.12,ph:.82}, south:{t:[0,0,4.5],r:22,th:Math.PI+.12,ph:.84}
+    };
+    function applyCamera() {
+      ctl.theta += (ctl.gt-ctl.theta)*.12; ctl.phi += (ctl.gp-ctl.phi)*.12; ctl.radius += (ctl.gr-ctl.radius)*.12; ctl.target.lerp(ctl.goal,.12);
+      const s=Math.sin(ctl.phi); camera.position.set(ctl.target.x+ctl.radius*s*Math.sin(ctl.theta), ctl.target.y+ctl.radius*Math.cos(ctl.phi), ctl.target.z+ctl.radius*s*Math.cos(ctl.theta)); camera.lookAt(ctl.target);
+    }
+    function goView(name) { const v=views[name]; if(!v)return; ctl.goal.set(...v.t); ctl.gr=v.r; ctl.gt=v.th; ctl.gp=v.ph; document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name)); }
+    document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{ spinning=false; syncSpin(); goView(b.dataset.view); }));
+
+    let pointer={down:false,x:0,y:0,moved:0,mode:'rotate'}, pinch=0;
+    const el=renderer.domElement;
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    el.addEventListener('pointerdown',e=>{ pointer={down:true,x:e.clientX,y:e.clientY,moved:0,mode:(e.button===2||e.shiftKey)?'pan':'rotate'}; el.setPointerCapture(e.pointerId); spinning=false; syncSpin(); });
+    el.addEventListener('pointermove',e=>{ if(!pointer.down)return; const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y; pointer.x=e.clientX;pointer.y=e.clientY;pointer.moved+=Math.abs(dx)+Math.abs(dy); if(pointer.mode==='rotate'){ctl.gt-=dx*.005;ctl.gp=Math.max(.08,Math.min(1.48,ctl.gp-dy*.005));}else{ctl.goal.x-=dx*.018;ctl.goal.z-=dy*.018;} });
+    el.addEventListener('pointerup',e=>{ if(pointer.down&&pointer.moved<7) pickRoom(e); pointer.down=false; });
+    el.addEventListener('pointercancel',()=>pointer.down=false);
+    el.addEventListener('wheel',e=>{e.preventDefault();ctl.gr=Math.max(10,Math.min(60,ctl.gr*(1+Math.sign(e.deltaY)*.085)));},{passive:false});
+    el.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);},{passive:true});
+    el.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)ctl.gr=Math.max(10,Math.min(60,ctl.gr*pinch/d));pinch=d;}},{passive:true});
+
+    const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let selected=null;
+    function pickRoom(e) { const r=el.getBoundingClientRect(); mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1; ray.setFromCamera(mouse,camera); const hit=ray.intersectObjects(interactive,false)[0]; if(hit) showRoom(hit.object); }
+    function showRoom(obj) {
+      if(selected) { selected.material.emissive.setHex(0x000000); selected.scale.set(1,1,1); }
+      selected=obj; obj.material.emissive.setHex(0x17333a); obj.material.emissiveIntensity=.18; obj.scale.set(1.035,1.07,1.035);
+      const d=obj.userData, card=document.getElementById('roomCard'); card.style.setProperty('--room-color',hexColor(d.color));
+      document.getElementById('roomName').textContent=d.n; document.getElementById('roomType').textContent=zoneNames[d.z]+' · '+d.z.toUpperCase(); document.getElementById('roomDesc').textContent=d.desc; card.classList.add('show');
+    }
+    function closeCard(){document.getElementById('roomCard').classList.remove('show');if(selected){selected.material.emissive.setHex(0x000000);selected.scale.set(1,1,1);selected=null;}}
+    document.getElementById('cardClose').addEventListener('click',closeCard);
+
+    document.querySelectorAll('.category').forEach(btn=>btn.addEventListener('click',()=>{
+      const zone=btn.dataset.zone, set=rooms.filter(r=>r.z===zone), x=set.reduce((a,r)=>a+r.x,0)/set.length, z=set.reduce((a,r)=>a+r.d,0)/set.length;
+      ctl.goal.set(x,0,z); ctl.gr=zone==='lecture'?28:22; ctl.gp=.78; document.getElementById('legend').classList.remove('open');
+      interactive.forEach(o=>o.material.opacity=o.userData.z===zone?.95:.35); setTimeout(()=>interactive.forEach(o=>o.material.opacity=.86),1500);
+    }));
+
+    let spinning=false; const spinBtn=document.getElementById('spinBtn');
+    function syncSpin(){spinBtn.setAttribute('aria-pressed',spinning?'true':'false');}
+    spinBtn.addEventListener('click',()=>{spinning=!spinning;syncSpin();});
+    const labelBtn=document.getElementById('labelBtn'); labelBtn.addEventListener('click',()=>{const show=labelBtn.getAttribute('aria-pressed')!=='true';labelBtn.setAttribute('aria-pressed',show?'true':'false');labels.forEach(s=>s.visible=show);});
+
+    const modal=document.getElementById('planModal');
+    function openModal(){modal.classList.add('open');document.getElementById('modalClose').focus();}
+    function closeModal(){modal.classList.remove('open');}
+    document.getElementById('planBtn').addEventListener('click',openModal); document.getElementById('modalClose').addEventListener('click',closeModal);
+    document.getElementById('mobilePlanBtn').addEventListener('click',()=>{document.getElementById('legend').classList.remove('open');openModal();});
+    modal.addEventListener('click',e=>{if(e.target===modal)closeModal();}); document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeCard();document.getElementById('legend').classList.remove('open');}});
+    document.getElementById('mobileMenu').addEventListener('click',()=>document.getElementById('legend').classList.toggle('open'));
+    document.getElementById('legendClose').addEventListener('click',()=>document.getElementById('legend').classList.remove('open'));
+
+    function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+    addEventListener('resize',resize);
+    let first=true; function animate(){requestAnimationFrame(animate);if(spinning)ctl.gt+=.0022;applyCamera();renderer.render(scene,camera);if(first){first=false;setTimeout(()=>document.getElementById('loading').classList.add('hide'),260);}} animate(); goView('iso');
+  })();
+  </script>
+</body>
+</html>
